@@ -18,6 +18,14 @@ uv run --extra drive tts-colab --help
 
 本次用户提供的三段原始 MP3、一份 SRT、Colab 转写、实际裁剪的参考声和测试稿已整理在 Git 忽略的 `assets/private/`；清单包含 SHA-256 与裁剪区间。说明见 [私有素材目录](assets/README.md)。
 
+查看音色数量、参考片段与生成样例，可生成本机单页音色库：
+
+```bash
+uv run tts-colab voices --open
+```
+
+当前为 **2 位说话人、3 份参考样本、3 份 Qwen 音色提示**；黑猫 1 和黑猫 2 属于同一位说话人。页面生成在受 Git 忽略的 `assets/private/voices.html`，换机器恢复素材后可重新生成。
+
 ## Google Drive 初次配置
 
 在自己的 Google Cloud 项目中启用 Drive API，创建“桌面应用”OAuth 客户端，下载 JSON 到 `config.toml` 的 `drive.client_secret` 所指位置。首次执行下列命令会在本机浏览器要求授权：

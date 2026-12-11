@@ -39,6 +39,8 @@ uv run --extra drive tts-colab drive pull-assets
 
 若首次备份中尚无音色提示，可执行 `uv run tts-colab profiles build`，随后 `drive push-assets`。正常换机器时，`pull-assets` 会连同已有提示一起恢复，无需重新构建。
 
+运行 `uv run tts-colab voices --open` 会重建本机单页音色库，直接查看说话人数、参考样本和可复用 Qwen 提示。
+
 ## 4. 恢复运行资料并开始新稿
 
 GitHub 的 `ledger/runs/` 提供运行 ID、模型版本、GPU、状态和成本。需要排障时可从 Drive 按运行 ID 取回完整日志，例如：

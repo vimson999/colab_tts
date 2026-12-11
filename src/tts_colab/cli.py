@@ -9,6 +9,7 @@ from .colab import run_job
 from .core import pack_private_assets, prepare_job, read_manifest, restore_private_assets
 from .drive import DriveStore, create_root
 from .profiles import build_qwen_profiles
+from .voices import render_voice_library
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +38,8 @@ def main() -> None:
     report = sub.add_parser("report", help="按模型汇总已验收运行的 CU 成本")
     profiles = sub.add_parser("profiles", help="一次构建并沉淀所有缺失的 Qwen 音色提示")
     profiles.add_subparsers(dest="profiles_action", required=True).add_parser("build")
+    voices = sub.add_parser("voices", help="生成本机单页音色库")
+    voices.add_argument("--open", action="store_true", help="在默认浏览器打开")
     drive = sub.add_parser("drive", help="在不同 Mac 与 Google Drive 间同步私有文件")
     drive_sub = drive.add_subparsers(dest="drive_action", required=True)
     drive_sub.add_parser("init", help="创建或查找项目根文件夹，打印 folder ID")
@@ -105,6 +108,13 @@ def main() -> None:
         if args.action == "profiles":
             result = build_qwen_profiles(ROOT, config)
             print(result if result else "所有 Qwen 音色提示已存在且校验通过")
+            return
+        if args.action == "voices":
+            page = render_voice_library(ROOT, config)
+            print(page)
+            if args.open:
+                import webbrowser
+                webbrowser.open(page.resolve().as_uri())
             return
         if args.action == "drive":
             client_secret = Path(config["drive"]["client_secret"]).expanduser()
