@@ -6,8 +6,9 @@ import tomllib
 from pathlib import Path
 
 from .colab import run_job
-from .core import prepare_job, read_manifest
+from .core import pack_private_assets, prepare_job, read_manifest, restore_private_assets
 from .drive import DriveStore, create_root
+from .profiles import build_qwen_profiles
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,7 +20,9 @@ def main() -> None:
     prepare = sub.add_parser("prepare", help="生成两款模型共用的测试任务包")
     prepare.add_argument("--text", type=Path, required=True)
     prepare.add_argument("--voice", type=Path, required=True)
-    prepare.add_argument("--reference-text", required=True)
+    reference = prepare.add_mutually_exclusive_group(required=True)
+    reference.add_argument("--reference-text")
+    reference.add_argument("--reference-text-file", type=Path)
     run = sub.add_parser("run", help="在独立 Colab 会话中运行模型并记录 CU 成本")
     run.add_argument("--job", type=Path, required=True)
     run.add_argument("--model", choices=["qwen", "index"], required=True)
@@ -32,6 +35,8 @@ def main() -> None:
     review.add_argument("--accepted-minutes", type=float, required=True)
     review.add_argument("--cash-paid-cny", type=float)
     report = sub.add_parser("report", help="按模型汇总已验收运行的 CU 成本")
+    profiles = sub.add_parser("profiles", help="一次构建并沉淀所有缺失的 Qwen 音色提示")
+    profiles.add_subparsers(dest="profiles_action", required=True).add_parser("build")
     drive = sub.add_parser("drive", help="在不同 Mac 与 Google Drive 间同步私有文件")
     drive_sub = drive.add_subparsers(dest="drive_action", required=True)
     drive_sub.add_parser("init", help="创建或查找项目根文件夹，打印 folder ID")
@@ -43,9 +48,13 @@ def main() -> None:
     get.add_argument("local", type=Path)
     push_run = drive_sub.add_parser("push-run", help="同步某次运行的日志、结果和台账")
     push_run.add_argument("run_id")
+    drive_sub.add_parser("push-assets", help="打包并同步私有参考素材和音色提示")
+    drive_sub.add_parser("pull-assets", help="在新宿主机恢复私有参考素材和音色提示")
     args = parser.parse_args()
     if args.action == "prepare":
-        package = prepare_job(args.text, args.voice, args.reference_text, ROOT / ".cache" / "jobs")
+        ref_text = (args.reference_text_file.read_text(encoding="utf-8")
+                    if args.reference_text_file else args.reference_text)
+        package = prepare_job(args.text, args.voice, ref_text, ROOT / ".cache" / "jobs")
         print(package)
     elif args.action == "inspect":
         print(json.dumps(read_manifest(args.job), ensure_ascii=False, indent=2))
@@ -93,6 +102,10 @@ def main() -> None:
             parser.error("请先将 config.example.toml 复制为 config.toml")
         with config_path.open("rb") as handle:
             config = tomllib.load(handle)
+        if args.action == "profiles":
+            result = build_qwen_profiles(ROOT, config)
+            print(result if result else "所有 Qwen 音色提示已存在且校验通过")
+            return
         if args.action == "drive":
             client_secret = Path(config["drive"]["client_secret"]).expanduser()
             token = Path(config["drive"]["token"]).expanduser()
@@ -107,6 +120,15 @@ def main() -> None:
                 print(store.upload(args.local, args.remote))
             elif args.drive_action == "get":
                 print(store.download(args.remote, args.local))
+            elif args.drive_action == "push-assets":
+                archive = pack_private_assets(ROOT / "assets" / "private",
+                                              ROOT / ".cache" / "exports" / "private_assets.zip")
+                print(store.upload(archive, "assets/private_assets.zip"))
+            elif args.drive_action == "pull-assets":
+                archive = store.download("assets/private_assets.zip",
+                                         ROOT / ".cache" / "exports" / "private_assets.zip")
+                restore_private_assets(archive, ROOT / "assets" / "private")
+                print(ROOT / "assets" / "private" / "manifest.json")
             else:
                 run_dir = ROOT / "runs" / args.run_id
                 ledger_file = ROOT / "ledger" / "runs" / f"{args.run_id}.json"

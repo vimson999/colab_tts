@@ -1,0 +1,18 @@
+{
+  "run_id": "cw-20261211-143106-4e1722",
+  "phase": "generated_audio_asr_review",
+  "model": "whisper-large-v3",
+  "gpu_requested": "T4",
+  "gpu_actual": "T4",
+  "started_at": "2026-12-11T14:31:06+08:00",
+  "status": "success",
+  "file_count": 2,
+  "input_audio_seconds": 22.0,
+  "elapsed_seconds": 108.98,
+  "cold_start_seconds": 24.53,
+  "transcription_seconds": 41.66,
+  "cu_used_observed": 0.0,
+  "cu_measurement_note": "Colab CLI before and after balances both displayed 193.92 CU; a 0.00 difference is below the display precision and does not prove zero consumption.",
+  "cash_paid_cny": null,
+  "source_ledger": "colab-whisper usage_ledger.jsonl"
+}

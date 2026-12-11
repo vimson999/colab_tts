@@ -9,7 +9,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tts_colab.colab import run_job
-from tts_colab.core import prepare_job, read_manifest, resume_package
+from tts_colab.core import (pack_private_assets, prepare_job, read_manifest,
+                            restore_private_assets, resume_package, sha256)
 from tts_colab.cli import main as cli_main
 
 
@@ -38,10 +39,12 @@ class WorkflowTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def fake_command(self, calls, fail_exec=False):
-        def command(args, log_path=None, echo=True):
+        def command(args, log_path=None, echo=True, timeout_seconds=300):
             calls.append(args)
-            if args[1] == "exec" and fail_exec:
-                raise RuntimeError("simulated remote failure")
+            if args[1] == "exec" and args[-1].endswith("launch.py"):
+                return "TTS_LAUNCHED 123"
+            if args[1] == "exec" and args[-1].endswith("poll.py"):
+                return "TTS_STATUS: failed" if fail_exec else "TTS_STATUS: success"
             if args[1] == "download":
                 destination = Path(args[-1])
                 manifest = read_manifest(self.package)
@@ -49,6 +52,7 @@ class WorkflowTests(unittest.TestCase):
                     z.writestr("result.json", json.dumps({"job_id": manifest["job_id"], "model": "qwen",
                                                            "model_revision": "abc", "audio_seconds": 2,
                                                            "gpu_actual": "T4", "timings_seconds": {"inference": 1}}))
+                    z.writestr("voice_prompt.pt", b"test prompt artifact")
                     segments = manifest["segments"][:1] if fail_exec else manifest["segments"]
                     for segment in segments:
                         z.writestr(f"segments/{segment['id']}.wav", wav_bytes())
@@ -58,6 +62,7 @@ class WorkflowTests(unittest.TestCase):
     def test_run_records_cost_and_releases_session(self):
         calls = []
         with patch("tts_colab.colab.command", side_effect=self.fake_command(calls)), \
+             patch("tts_colab.colab.sleep"), \
              patch("tts_colab.colab.usage", side_effect=[(100.0, 0.0, 0, "before"),
                                                         (100.0, 1.2, 1, "active"),
                                                         (97.5, 0.0, 0, "after")]):
@@ -66,17 +71,36 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(record["cu_used_observed"], 2.5)
         self.assertEqual(record["cu_usage_rate_per_hour"], 1.2)
         self.assertEqual(record["status"], "generated_pending_review")
+        self.assertTrue(record["qwen_profile_saved"])
         self.assertNotIn("cu_balance_before", record)
         self.assertIn("stop", [c[1] for c in calls])
         self.assertEqual(len(list((self.root / "outbox").rglob("*.wav"))), 2)
 
+    def test_second_qwen_run_uses_saved_profile_without_reference_audio_upload(self):
+        calls = []
+        usage_samples = [(100.0, 0.0, 0, "before"), (100.0, 1.2, 1, "active"),
+                         (99.9, 0.0, 0, "after")]
+        with patch("tts_colab.colab.command", side_effect=self.fake_command(calls)), \
+             patch("tts_colab.colab.sleep"), \
+             patch("tts_colab.colab.usage", side_effect=usage_samples * 2):
+            run_job(self.root, self.config, self.package, "qwen", "T4")
+            ledger = run_job(self.root, self.config, self.package, "qwen", "T4")
+        record = json.loads(ledger.read_text())
+        self.assertTrue(record["qwen_profile_reused"])
+        uploaded = [Path(call[4]) for call in calls if call[1] == "upload" and call[5] == "/content/tts_job.zip"]
+        self.assertEqual(len(uploaded), 2)
+        with zipfile.ZipFile(uploaded[1]) as archive:
+            self.assertIn("voice_prompt.pt", archive.namelist())
+            self.assertNotIn("reference.wav", archive.namelist())
+
     def test_failed_run_still_records_cost_and_stops(self):
         calls = []
         with patch("tts_colab.colab.command", side_effect=self.fake_command(calls, fail_exec=True)), \
+             patch("tts_colab.colab.sleep"), \
              patch("tts_colab.colab.usage", side_effect=[(100.0, 0.0, 0, "before"),
                                                         (100.0, 1.2, 1, "active"),
                                                         (99.0, 0.0, 0, "after")]):
-            with self.assertRaisesRegex(RuntimeError, "simulated remote failure"):
+            with self.assertRaisesRegex(RuntimeError, "Colab 推理进程失败"):
                 run_job(self.root, self.config, self.package, "qwen", "T4")
         ledger = next((self.root / "ledger" / "runs").glob("*.json"))
         record = json.loads(ledger.read_text())
@@ -115,6 +139,22 @@ class WorkflowTests(unittest.TestCase):
             cli_main()
         self.assertIn("1.50 CU（含失败运行）", output.getvalue())
         self.assertIn("0.750 CU/合格分钟", output.getvalue())
+
+    def test_private_assets_archive_roundtrip_and_integrity(self):
+        source = self.root / "assets" / "private"
+        source.mkdir(parents=True)
+        (source / "originals").mkdir()
+        (source / "originals" / "voice.wav").write_bytes(wav_bytes())
+        (source / "manifest.json").write_text(json.dumps({
+            "source_assets": [{"path": "originals/voice.wav",
+                               "sha256": sha256(wav_bytes())}]}))
+        archive = pack_private_assets(source, self.root / "backup.zip")
+        recovered = self.root / "recovered"
+        restore_private_assets(archive, recovered)
+        self.assertEqual((recovered / "originals" / "voice.wav").read_bytes(), wav_bytes())
+        (recovered / "originals" / "voice.wav").write_bytes(b"wrong")
+        with self.assertRaisesRegex(ValueError, "不一致"):
+            restore_private_assets(archive, recovered)
 
 
 if __name__ == "__main__":

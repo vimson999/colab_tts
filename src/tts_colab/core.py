@@ -4,6 +4,9 @@ import hashlib
 import io
 import json
 import re
+import shutil
+import subprocess
+import tempfile
 import wave
 import zipfile
 from pathlib import Path
@@ -53,7 +56,16 @@ def prepare_job(text_path: Path, voice_path: Path, reference_text: str, cache_di
             if audio.getnframes() == 0:
                 raise ValueError("参考音频没有采样帧")
     except (wave.Error, EOFError) as exc:
-        raise ValueError("参考音频不是有效 WAV") from exc
+        if not shutil.which("ffmpeg"):
+            raise ValueError("此 WAV 编码需要 ffmpeg 转为 PCM16") from exc
+        converted = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(voice_path), "-ac", "1", "-ar", "24000",
+             "-c:a", "pcm_s16le", "-f", "wav", "pipe:1"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        if converted.returncode:
+            raise ValueError("ffmpeg 无法解码参考音频") from exc
+        voice = converted.stdout
     if not reference_text.strip():
         raise ValueError("需要参考音频的逐字文本，供 Qwen3-TTS 克隆使用")
     segments = split_text(text)
@@ -139,3 +151,88 @@ def resume_package(original: Path, previous_result: Path, destination: Path,
             for name in sorted(completed):
                 target.writestr("completed/" + Path(name).name, old.read(name))
     return destination
+
+
+def qwen_profile_key(manifest: dict, model_cfg: dict) -> str:
+    """A cached prompt is valid only for the same voice, transcript, and model build."""
+    fingerprint = ":".join((manifest["voice_sha256"], sha256(manifest["reference_text"].encode()),
+                            model_cfg["repo_id"], model_cfg["revision"], model_cfg["package_version"]))
+    return sha256(fingerprint.encode())[:24]
+
+
+def package_with_qwen_profile(original: Path, profile: Path, destination: Path) -> Path:
+    """Send a reusable prompt instead of the reference WAV to a new Colab VM."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(original) as source, zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as target:
+        target.writestr("manifest.json", source.read("manifest.json"))
+        target.write(profile, "voice_prompt.pt")
+        for name in source.namelist():
+            if name.startswith("completed/") and name.endswith(".wav"):
+                target.writestr(name, source.read(name))
+    return destination
+
+
+def pack_private_assets(source: Path, destination: Path) -> Path:
+    if not (source / "manifest.json").is_file():
+        raise FileNotFoundError("私有素材缺少 manifest.json")
+    manifest_path = source / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    generated = []
+    for profile in sorted((source / "profiles" / "qwen").glob("*.pt")):
+        sidecar = profile.with_suffix(".json")
+        if not sidecar.is_file():
+            raise ValueError(f"音色提示缺少校验清单：{sidecar}")
+        metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+        digest = sha256(profile.read_bytes())
+        if metadata.get("artifact_sha256") != digest:
+            raise ValueError(f"音色提示校验失败：{profile}")
+        generated.append({"path": profile.relative_to(source).as_posix(),
+                          "sha256": digest, "kind": "qwen_voice_prompt",
+                          "model_revision": metadata.get("model_revision")})
+    manifest["generated_assets"] = generated
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temp = destination.with_suffix(destination.suffix + ".partial")
+    with zipfile.ZipFile(temp, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(source.rglob("*")):
+            if path.is_symlink():
+                raise ValueError(f"私有素材不能包含符号链接：{path}")
+            if path.is_file():
+                archive.write(path, path.relative_to(source).as_posix())
+    temp.replace(destination)
+    return destination
+
+
+def restore_private_assets(package: Path, destination: Path) -> None:
+    """Validate the archive before copying files into a new host's private directory."""
+    with tempfile.TemporaryDirectory() as temporary:
+        staged = Path(temporary)
+        with zipfile.ZipFile(package) as archive:
+            for info in archive.infolist():
+                name = Path(info.filename)
+                if (name.is_absolute() or not name.parts or any(part in (".", "..") for part in name.parts)
+                        or ((info.external_attr >> 16) & 0o170000) == 0o120000):
+                    raise ValueError(f"私有素材包包含不安全路径：{info.filename}")
+                if info.is_dir():
+                    continue
+                target = staged / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(archive.read(info))
+        manifest_path = staged / "manifest.json"
+        if not manifest_path.is_file():
+            raise ValueError("私有素材包缺少 manifest.json")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for item in [*manifest.get("source_assets", []), *manifest.get("generated_assets", [])]:
+            path = staged / item["path"]
+            if not path.is_file() or sha256(path.read_bytes()) != item["sha256"]:
+                raise ValueError(f"私有素材校验失败：{item['path']}")
+        files = [path for path in staged.rglob("*") if path.is_file()]
+        for path in files:
+            target = destination / path.relative_to(staged)
+            if target.exists() and sha256(target.read_bytes()) != sha256(path.read_bytes()):
+                raise ValueError(f"本机文件与 Drive 备份不一致：{target}")
+        for path in files:
+            target = destination / path.relative_to(staged)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists():
+                shutil.copy2(path, target)

@@ -1,0 +1,29 @@
+{
+  "run_id": "20261211-143948-qwen-91c3d6",
+  "job_id": "6e787ff65aa93490",
+  "phase": "test",
+  "model": "qwen",
+  "model_repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "model_revision": "fd4b254389122332181a7c3db7f27e918eec64e3",
+  "gpu_requested": "T4",
+  "started_at": "2026-12-11T14:39:52+08:00",
+  "status": "generated_pending_review",
+  "cu_used_observed": 0.04,
+  "cash_paid_cny": null,
+  "audio_minutes_accepted": null,
+  "other_colab_sessions_active": false,
+  "result_dir": "outbox/6e787ff65aa93490/qwen/20261211-143948-qwen-91c3d6",
+  "cu_usage_rate_per_hour": 1.32,
+  "upload_seconds": 10.63,
+  "download_seconds": 18.54,
+  "remote_timings_seconds": {
+    "dependency_setup": 30.48,
+    "weight_transfer": 40.2,
+    "model_load": 37.0,
+    "inference": 52.61
+  },
+  "gpu_actual": "Tesla T4",
+  "generated_audio_minutes": 0.2613333333333333,
+  "ended_at": "2026-12-11T14:44:12+08:00",
+  "elapsed_seconds": 259.31
+}

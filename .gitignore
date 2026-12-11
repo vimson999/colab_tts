@@ -13,6 +13,7 @@ runs/
 !ledger/
 !ledger/runs/
 outbox/
+assets/private/
 models/
 *.wav
 *.mp3

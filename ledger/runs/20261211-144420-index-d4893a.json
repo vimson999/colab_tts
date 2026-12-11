@@ -1,0 +1,29 @@
+{
+  "run_id": "20261211-144420-index-d4893a",
+  "job_id": "6e787ff65aa93490",
+  "phase": "test",
+  "model": "index",
+  "model_repo": "IndexTeam/IndexTTS-2.5",
+  "model_revision": "c39ce5ba981572cb187443877ff559dfb246ce63",
+  "gpu_requested": "L4",
+  "started_at": "2026-12-11T14:44:24+08:00",
+  "status": "generated_pending_review",
+  "cu_used_observed": 0.05,
+  "cash_paid_cny": null,
+  "audio_minutes_accepted": null,
+  "other_colab_sessions_active": false,
+  "result_dir": "outbox/6e787ff65aa93490/index/20261211-144420-index-d4893a",
+  "cu_usage_rate_per_hour": 2.73,
+  "upload_seconds": 15.09,
+  "download_seconds": 21.63,
+  "remote_timings_seconds": {
+    "dependency_setup": 45.81999999999999,
+    "weight_transfer": 14.35,
+    "model_load": 81.11,
+    "inference": 22.49
+  },
+  "gpu_actual": "NVIDIA L4",
+  "generated_audio_minutes": 0.29934999999999995,
+  "ended_at": "2026-12-11T14:51:42+08:00",
+  "elapsed_seconds": 437.83
+}

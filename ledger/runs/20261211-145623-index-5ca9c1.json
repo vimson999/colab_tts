@@ -1,0 +1,19 @@
+{
+  "run_id": "20261211-145623-index-5ca9c1",
+  "job_id": "2f39aaf453118107",
+  "phase": "test",
+  "model": "index",
+  "model_repo": "IndexTeam/IndexTTS-2.5",
+  "model_revision": "c39ce5ba981572cb187443877ff559dfb246ce63",
+  "gpu_requested": "L4",
+  "started_at": "2026-12-11T14:56:29+08:00",
+  "status": "failed",
+  "cu_used_observed": 0.1,
+  "cash_paid_cny": null,
+  "audio_minutes_accepted": null,
+  "other_colab_sessions_active": false,
+  "result_dir": "outbox/2f39aaf453118107/index/20261211-145623-index-5ca9c1",
+  "error_type": "RuntimeError",
+  "ended_at": "2026-12-11T14:58:21+08:00",
+  "elapsed_seconds": 111.98
+}

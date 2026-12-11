@@ -5,45 +5,51 @@ import re
 import shutil
 import subprocess
 import uuid
-from collections import deque
+import zipfile
 from datetime import datetime
 from pathlib import Path
-from time import monotonic
+from time import monotonic, sleep
 
-from .core import extract_results, read_manifest, resume_package
+from .core import (extract_results, package_with_qwen_profile, qwen_profile_key,
+                   read_manifest, resume_package, sha256)
 
 
 def now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def command(args: list[str], log_path: Path | None = None, echo: bool = True) -> str:
-    recent: deque[str] = deque(maxlen=5000)
-    log = log_path.open("a", encoding="utf-8") if log_path else None
+def command(args: list[str], log_path: Path | None = None, echo: bool = True,
+            timeout_seconds: int = 300) -> str:
     try:
-        if log:
-            log.write(f"$ {' '.join(args)}\n")
-        with subprocess.Popen(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              bufsize=1) as process:
-            assert process.stdout is not None
-            for line in process.stdout:
-                recent.append(line)
-                if echo:
-                    print(line, end="", flush=True)
-                if log:
-                    log.write(line)
-            code = process.wait()
-        output = "".join(recent)
-        if code:
-            raise RuntimeError(f"命令失败（{code}）：{' '.join(args)}\n{output[-2000:]}")
-        return output
-    finally:
-        if log:
-            log.close()
+        completed = subprocess.run(args, text=True, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, timeout=timeout_seconds)
+        output = completed.stdout
+    except subprocess.TimeoutExpired as exc:
+        raw = exc.stdout or b""
+        output = raw.decode(errors="replace") if isinstance(raw, bytes) else raw
+        if log_path:
+            with log_path.open("a", encoding="utf-8") as log:
+                log.write(f"$ {' '.join(args)}\n{output}\n[TIMEOUT after {timeout_seconds}s]\n")
+        raise TimeoutError(f"Colab CLI 命令超过 {timeout_seconds} 秒：{' '.join(args)}") from exc
+    if echo:
+        print(output, end="", flush=True)
+    if log_path:
+        with log_path.open("a", encoding="utf-8") as log:
+            log.write(f"$ {' '.join(args)}\n{output}")
+    if completed.returncode:
+        raise RuntimeError(f"命令失败（{completed.returncode}）：{' '.join(args)}\n{output[-2000:]}")
+    return output
 
 
 def usage() -> tuple[float | None, float | None, int | None, str]:
-    output = command(["colab", "usage"], echo=False)
+    for attempt in range(3):
+        try:
+            output = command(["colab", "usage"], echo=False, timeout_seconds=45)
+            break
+        except (RuntimeError, TimeoutError):
+            if attempt == 2:
+                raise
+            sleep(2)
     balance = re.search(r"Current balance:\s*([\d.]+)\s*compute units", output)
     rate = re.search(r"Usage rate:\s*([\d.]+)/hr", output)
     active = re.search(r"Active assignments:\s*(\d+)", output)
@@ -76,6 +82,30 @@ def run_job(root: Path, config: dict, package: Path, model: str, gpu: str,
     if resume_from is not None:
         upload_package = resume_package(package, resume_from, private_dir / "resume_job.zip",
                                         model, model_cfg["revision"])
+    profile_path: Path | None = None
+    profile_meta: dict | None = None
+    profile_reused = False
+    if model == "qwen":
+        key = qwen_profile_key(manifest, model_cfg)
+        profile_path = root / "assets" / "private" / "profiles" / "qwen" / f"{key}.pt"
+        profile_meta = {
+            "key": key, "model_repo": model_cfg["repo_id"],
+            "model_revision": model_cfg["revision"],
+            "package_version": model_cfg["package_version"],
+            "voice_sha256": manifest["voice_sha256"],
+            "reference_text_sha256": sha256(manifest["reference_text"].encode()),
+        }
+        sidecar = profile_path.with_suffix(".json")
+        if profile_path.is_file() and sidecar.is_file():
+            saved = json.loads(sidecar.read_text())
+            if all(saved.get(k) == v for k, v in profile_meta.items()) and saved.get("artifact_sha256") == sha256(profile_path.read_bytes()):
+                upload_package = package_with_qwen_profile(upload_package, profile_path,
+                                                           private_dir / "profile_job.zip")
+                profile_reused = True
+            else:
+                raise ValueError(f"音色提示校验失败：{profile_path}")
+        elif profile_path.is_file():
+            raise ValueError(f"音色提示缺少校验清单：{sidecar}")
     public_dir = root / "ledger" / "runs"
     public_dir.mkdir(parents=True, exist_ok=True)
     before, _, active_before, before_raw = usage()
@@ -88,13 +118,33 @@ def run_job(root: Path, config: dict, package: Path, model: str, gpu: str,
         "other_colab_sessions_active": bool(active_before),
         "result_dir": f"outbox/{manifest['job_id']}/{model}/{run_id}",
     }
+    if model == "qwen":
+        record["qwen_profile_reused"] = profile_reused
+
+    def retain_profile() -> None:
+        if not profile_path or not profile_meta or not result_zip.is_file():
+            return
+        with zipfile.ZipFile(result_zip) as archive:
+            if "voice_prompt.pt" not in archive.namelist():
+                return
+            data = archive.read("voice_prompt.pt")
+        profile_path.parent.mkdir(parents=True, exist_ok=True)
+        if not profile_path.is_file():
+            profile_path.write_bytes(data)
+        elif sha256(profile_path.read_bytes()) != sha256(data):
+            raise ValueError("已有音色提示与本次结果不一致")
+        sidecar = {**profile_meta, "artifact_sha256": sha256(data), "created_at": now()}
+        profile_path.with_suffix(".json").write_text(json.dumps(sidecar, ensure_ascii=False, indent=2) + "\n")
+        record["qwen_profile_saved"] = True
     (private_dir / "usage_before.txt").write_text(before_raw)
     start = monotonic()
     allocation_attempted = False
+    active_since: float | None = None
     error: str | None = None
     try:
         allocation_attempted = True
         command(["colab", "new", "-s", session, "--gpu", gpu], log_path)
+        active_since = monotonic()
         try:
             _, active_rate, _, active_raw = usage()
             record["cu_usage_rate_per_hour"] = active_rate
@@ -105,18 +155,53 @@ def run_job(root: Path, config: dict, package: Path, model: str, gpu: str,
         command(["colab", "upload", "-s", session, str(upload_package), "/content/tts_job.zip"], log_path)
         record["upload_seconds"] = round(monotonic() - transfer_start, 2)
         worker = root / "engines" / model / "worker.py"
-        args = ["colab", "exec", "-s", session, "--timeout", "0", "--env", f"TTS_MODEL_REPO={model_cfg['repo_id']}",
+        command(["colab", "upload", "-s", session, str(worker), "/content/tts_worker.py"], log_path)
+        launch = root / "engines" / "remote" / "launch.py"
+        poll = root / "engines" / "remote" / "poll.py"
+        args = ["colab", "exec", "-s", session, "--timeout", "30", "--env", f"TTS_MODEL_REPO={model_cfg['repo_id']}",
                 "--env", f"TTS_MODEL_REVISION={model_cfg['revision']}"]
         if model == "index":
             args += ["--env", f"TTS_CODE_REVISION={model_cfg['code_revision']}"]
         else:
             args += ["--env", f"TTS_QWEN_PACKAGE_VERSION={model_cfg['package_version']}"]
-        command(args + ["-f", str(worker)], log_path)
+        try:
+            launched = command(args + ["-f", str(launch)], log_path, timeout_seconds=90)
+        except (RuntimeError, TimeoutError):
+            probe = command(["colab", "exec", "-s", session, "--timeout", "30", "-f", str(poll)],
+                            log_path, timeout_seconds=75)
+            if "TTS_STATUS: running" in probe or "TTS_STATUS: success" in probe:
+                launched = "TTS_LAUNCHED (ack lost)"
+                record["launch_ack_lost"] = True
+            else:
+                launched = command(args + ["-f", str(launch)], log_path, timeout_seconds=90)
+        if "TTS_LAUNCHED" not in launched:
+            raise RuntimeError("Colab 未确认推理进程启动")
+        deadline = monotonic() + 1800
+        poll_errors = 0
+        while monotonic() < deadline:
+            sleep(15)
+            try:
+                progress = command(["colab", "exec", "-s", session, "--timeout", "30", "-f", str(poll)],
+                                   log_path, timeout_seconds=75)
+                poll_errors = 0
+            except Exception:
+                poll_errors += 1
+                if poll_errors >= 3:
+                    raise
+                continue
+            if "TTS_STATUS: success" in progress:
+                break
+            if "TTS_STATUS: failed" in progress:
+                raise RuntimeError("Colab 推理进程失败；详情见远端日志")
+        else:
+            raise TimeoutError("Colab 推理超过 30 分钟")
+        command(["colab", "download", "-s", session, "/content/tts_worker.log", str(private_dir / "worker.log")], log_path)
         transfer_start = monotonic()
         command(["colab", "download", "-s", session, "/content/tts_result.zip", str(result_zip)], log_path)
         record["download_seconds"] = round(monotonic() - transfer_start, 2)
         result_dir = root / record["result_dir"]
         result = extract_results(result_zip, result_dir, {s["id"] for s in manifest["segments"]}, manifest["job_id"])
+        retain_profile()
         (private_dir / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2))
         record["status"] = "generated_pending_review"
         record["remote_timings_seconds"] = result.get("timings_seconds", {})
@@ -127,6 +212,11 @@ def run_job(root: Path, config: dict, package: Path, model: str, gpu: str,
         record["status"] = "failed"
         record["error_type"] = type(exc).__name__
         (private_dir / "error.txt").write_text(error)
+        if allocation_attempted:
+            try:
+                command(["colab", "download", "-s", session, "/content/tts_worker.log", str(private_dir / "worker.log")], log_path)
+            except Exception:
+                pass
         if allocation_attempted and not result_zip.exists():
             try:
                 command(["colab", "download", "-s", session, "/content/tts_result.zip", str(result_zip)], log_path)
@@ -140,9 +230,15 @@ def run_job(root: Path, config: dict, package: Path, model: str, gpu: str,
                 record["completed_segments"] = partial["completed_segments"]
                 if record["completed_segments"]:
                     record["status"] = "partial"
+                retain_profile()
             except Exception as checkpoint_exc:
                 (private_dir / "checkpoint_error.txt").write_text(str(checkpoint_exc))
     finally:
+        if active_since is not None:
+            record["session_active_seconds"] = round(monotonic() - active_since, 2)
+            rate = record.get("cu_usage_rate_per_hour")
+            if rate is not None:
+                record["cu_estimated_from_rate"] = round(rate * record["session_active_seconds"] / 3600, 4)
         if allocation_attempted:
             try:
                 command(["colab", "stop", "-s", session], log_path)
@@ -158,6 +254,18 @@ def run_job(root: Path, config: dict, package: Path, model: str, gpu: str,
                 record["cu_usage_is_estimate"] = True
             if before is not None and after is not None:
                 record["cu_used_observed"] = round(max(0, before - after), 4)
+                estimate = record.get("cu_estimated_from_rate")
+                if active_since is None and record["cu_used_observed"] > 0:
+                    record["cu_attribution_uncertain"] = True
+                    record["cu_measurement_note"] = (
+                        "本次未成功分配 Colab 会话，但余额下降；差值可能是先前会话延迟入账。"
+                    )
+                if estimate and abs(record["cu_used_observed"] - estimate) > max(0.02, 0.5 * estimate):
+                    record["cu_attribution_uncertain"] = True
+                    record["cu_measurement_note"] = (
+                        "Colab 余额差与按活跃时长和当前速率估算的 CU 差异较大；"
+                        "余额可能延迟入账，不能把本次余额差精确归因于本会话。"
+                    )
         except Exception as exc:
             record["usage_error_type"] = type(exc).__name__
             (private_dir / "usage_error.txt").write_text(str(exc))

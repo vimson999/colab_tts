@@ -1,0 +1,31 @@
+{
+  "run_id": "20261211-141858-index-2657a8",
+  "job_id": "f1aa48c2b061579a",
+  "phase": "test",
+  "model": "index",
+  "model_repo": "IndexTeam/IndexTTS-2.5",
+  "model_revision": "c39ce5ba981572cb187443877ff559dfb246ce63",
+  "gpu_requested": "L4",
+  "started_at": "2026-12-11T14:19:01+08:00",
+  "status": "generated_pending_review",
+  "cu_used_observed": 0.12,
+  "cash_paid_cny": null,
+  "audio_minutes_accepted": null,
+  "other_colab_sessions_active": false,
+  "result_dir": "outbox/f1aa48c2b061579a/index/20261211-141858-index-2657a8",
+  "cu_usage_rate_per_hour": 2.73,
+  "upload_seconds": 41.86,
+  "download_seconds": 18.67,
+  "remote_timings_seconds": {
+    "dependency_setup": 41.9,
+    "weight_transfer": 15.95,
+    "model_load": 86.68,
+    "inference": 24.49
+  },
+  "gpu_actual": "NVIDIA L4",
+  "generated_audio_minutes": 0.31211666666666665,
+  "ended_at": "2026-12-11T14:25:53+08:00",
+  "elapsed_seconds": 412.33,
+  "usage_error_type": "RuntimeError",
+  "cu_measurement_note": "Final colab usage request failed immediately after session stop; retried after confirming no active sessions. Balance changed from 194.27 to 194.15 CU."
+}

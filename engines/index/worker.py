@@ -1,7 +1,6 @@
 """Runs on one disposable Colab VM. IndexTTS has its own uv environment."""
 import json
 import os
-import os
 import subprocess
 import sys
 import time
@@ -23,6 +22,7 @@ def timed_command(args, cwd=None):
 
 INFER_SCRIPT = r'''
 import json
+import os
 import time
 import wave
 import zipfile

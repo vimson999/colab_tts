@@ -20,19 +20,22 @@
 
 GitHub 保存代码、文档、依赖锁定信息、配置模板、不含私有内容的测试夹具，以及 `ledger/runs/` 中每次运行的成本汇总。参考人声、稿件、生成音频、令牌和原始 CU 余额快照不提交 GitHub。成本汇总只保留本次 CU 消耗、耗时、GPU 和结果，不写入账号余额或私有稿件内容。
 
+本轮三段原始 MP3、一份用户 SRT、Colab 转写、实际参考片段和同稿测试文本已复制到 `assets/private/`，附有本机私有 `manifest.json`（相对路径、SHA-256、时长、裁剪区间和任务 ID）。`assets/private/` 受 Git 忽略；对应目录规则见 `assets/README.md`。换机器时从私有 Drive 恢复该目录，不依赖原宿主的 Downloads 路径。
+
 ## 代码架构
 
 ```text
 GitHub 仓库
   PROJECT.md                 目标、阶段与架构
   config.example.toml        可移植配置模板；不含账号和绝对路径
-  app/                       本地任务准备、Drive 同步、Colab 调度、校验与台账汇总
+  src/tts_colab/             本地任务准备、Drive 同步、Colab 调度、校验与台账汇总
   engines/qwen/              Qwen3-TTS 独立依赖与 Colab 推理入口
   engines/index/             IndexTTS-2.5 独立依赖与 Colab 推理入口
   templates/                 任务清单和单次运行记录的格式样例
   ledger/runs/               每次运行一份可提交 GitHub 的成本汇总 JSON
 
 Google Drive /tts_workspace
+  assets/private/             原始素材、参考片段、逐字稿及音色提示
   voices/                    已授权的参考音频
   inbox/                     待处理稿件
   jobs/<job_id>/             输入快照、分段清单和状态
@@ -74,6 +77,12 @@ Colab /content/tts_job        当次推理用临时文件
 
 比较日常方案时使用“每分钟合格成品的 CU 消耗”和“每批从发起到交付的总耗时”，而不只看模型推理速度。失败批次同样计入成本。
 
+## 日志与可复用资产
+
+选型测试期间保留每次运行的 `colab.log`、`worker.log`、错误详情、结果包和原始 CU 快照；这些文件先在本机 `runs/`，Drive OAuth 配置完成后同步到私有 Drive。GitHub 只提交脱敏的 `ledger/runs/`，避免日志中的本机路径、稿件内容和账号余额进入仓库。日常阶段在验收和排障结束后再制定成功、失败运行的清理期限；成品及已确认的音色提示按资产长期保存。
+
+Qwen3-TTS 的 `create_voice_clone_prompt` 产物可保存并在后续运行加载。私有音色提示应绑定模型 revision、`qwen-tts` 包版本、参考音频和逐字稿指纹，版本或素材变化时重建。复用提示可省去再次处理参考音频；每个新的 Colab VM 仍需获取和加载模型权重。音色提示与参考声、成品一起存私有 Drive，不放 GitHub。
+
 ## 阶段验收门槛
 
 - **选型完成：**两款候选的具体模型版本、许可证和运行要求已记录，且能建立独立环境。
@@ -82,9 +91,9 @@ Colab /content/tts_job        当次推理用临时文件
 
 ## 当前状态
 
-- 本机已安装 `colab` CLI（`0.7.6.dev12+gd2d977949`），查询时没有活动会话；尚未测试 GPU 分配和模型推理。
-- 此目录已有方案文档、配置模板、运行记录模板、测试调度和单任务检查点续跑代码；尚无真实测试素材，GPU 推理与 Drive 授权未验证。
-- 下一步先完成候选模型版本与依赖锁定，再准备真实测试稿和参考音频。每次 Colab 实测前后都采集用量，填入单次运行记录。
+- 本机 `colab` CLI 已在真实 Colab 上分别运行 Qwen3-TTS（T4）和 IndexTTS-2.5（L4），两款模型均生成了同稿的两段 WAV，并释放会话。测试结果见 `ledger/runs/`；目前仅完成技术通路验收，音质仍待人工试听。
+- 用户提供两位说话人的三段 MP3 和一份 SRT，均仅存本机私有目录；“黑猫1”和“黑猫2”属于同一说话人的两份参考样本。三份参考样本各有一份 Qwen 可复用提示。“小君君”截取前 30 秒作为首轮同稿参考声。另两段“黑猫”已用 Colab Whisper 转写，转写准备运行也进入成本台账。自动转写可能有错字，若用于 Qwen 参考声需先校对。
+- Drive API 同步代码已实现，但尚缺本机 OAuth 客户端 JSON，未进行真实授权和跨机器恢复测试。每日多稿件合批仍属于日常使用阶段。
 
 ## 依据
 
