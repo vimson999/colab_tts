@@ -38,7 +38,8 @@ def render_voice_library(root: Path, config: dict) -> Path:
             for model in ("qwen", "index"):
                 matches = [record for record in records if record.get("job_id") == job_id
                            and record.get("model") == model
-                           and record.get("status") in ("generated_pending_review", "accepted")]
+                           and record.get("status") in ("generated_pending_review", "accepted")
+                           and record.get("review_result") != "rejected"]
                 for record in sorted(matches, key=lambda value: value.get("ended_at", ""), reverse=True):
                     wav = root / record["result_dir"] / "seg_001.wav"
                     if wav.is_file():
@@ -58,12 +59,12 @@ def render_voice_library(root: Path, config: dict) -> Path:
         src = safe(Path(os.path.relpath(path, private)).as_posix())
         return f'<audio controls preload="none" src="{src}"></audio>'
 
-    labels = {"xiaojunjun": "小君君", "blackcat": "黑猫"}
+    labels = manifest.get("speaker_names", {})
     cards = []
     for speaker_id, samples in groups.items():
         sections = []
         for sample in samples:
-            state = '<span class="badge ready">Qwen 提示已保存</span>' if sample["profile_saved"] else '<span class="badge pending">Qwen 提示待构建</span>'
+            state = '<span class="badge ready">Qwen 提示已保存 · 待验收</span>' if sample["profile_saved"] else '<span class="badge pending">Qwen 提示待构建</span>'
             previews = []
             for model, label in (("qwen", "Qwen 生成样例"), ("index", "IndexTTS 生成样例")):
                 wav = sample["outputs"].get(model)

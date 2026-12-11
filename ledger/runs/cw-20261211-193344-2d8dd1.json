@@ -1,0 +1,19 @@
+{
+  "run_id": "cw-20261211-193344-2d8dd1",
+  "phase": "reference_transcription",
+  "model": "whisper-medium",
+  "gpu_requested": "T4",
+  "gpu_actual": "T4",
+  "started_at": "2026-12-11T19:33:44+08:00",
+  "ended_at": "2026-12-11T19:35:53+08:00",
+  "status": "success",
+  "file_count": 1,
+  "input_audio_seconds": 30.0,
+  "elapsed_seconds": 128.76,
+  "cold_start_seconds": 18.89,
+  "transcription_seconds": 41.37,
+  "cu_used_observed": 0.0,
+  "cu_measurement_note": "Colab CLI balance was displayed as 192.74 CU before and after; display precision and delayed accounting prevent attributing exact cost.",
+  "cash_paid_cny": null,
+  "source_ledger": "colab-whisper usage_ledger.jsonl"
+}

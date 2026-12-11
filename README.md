@@ -16,7 +16,7 @@ uv run --extra drive tts-colab --help
 
 `config.example.toml` 中锁定了当前候选模型及代码版本。更换版本时更新配置并在成本台账中保留旧运行记录。不同 Mac 使用同一个 Drive 项目文件夹 ID，但各自保存授权令牌。
 
-本次用户提供的三段原始 MP3、一份 SRT、Colab 转写、实际裁剪的参考声和测试稿已整理在 Git 忽略的 `assets/private/`；清单包含 SHA-256 与裁剪区间。说明见 [私有素材目录](assets/README.md)。
+用户提供的原始音频、一份 SRT、参考声转写、实际裁剪的参考声和测试稿已整理在 Git 忽略的 `assets/private/`；清单包含 SHA-256 与裁剪区间。说明见 [私有素材目录](assets/README.md)。
 
 查看音色数量、参考片段与生成样例，可生成本机单页音色库：
 
@@ -24,7 +24,7 @@ uv run --extra drive tts-colab --help
 uv run tts-colab voices --open
 ```
 
-当前为 **2 位说话人、3 份参考样本、3 份 Qwen 音色提示**；黑猫 1 和黑猫 2 属于同一位说话人。页面生成在受 Git 忽略的 `assets/private/voices.html`，换机器恢复素材后可重新生成。
+页面按私有素材清单实时统计说话人、参考样本和 Qwen 音色提示；黑猫 1 和黑猫 2 属于同一位说话人。页面生成在受 Git 忽略的 `assets/private/voices.html`，换机器恢复素材后可重新生成。
 
 ## Google Drive 初次配置
 
