@@ -1,0 +1,26 @@
+# 复制为 config.toml，并在每台宿主 Mac 上单独填写。config.toml 不提交 GitHub。
+
+[workspace]
+local_cache = ".cache"
+drive_root = "tts_workspace"
+drive_folder_id = ""
+
+[drive]
+client_secret = "~/.config/tts-colab/client_secret.json"
+token = "~/.config/tts-colab/token.json"
+
+[colab]
+preferred_gpu = "T4"
+session_prefix = "tts"
+
+[models.qwen]
+repo_id = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+revision = "fd4b254389122332181a7c3db7f27e918eec64e3"
+package_version = "0.1.1"
+preferred_gpu = "T4"
+
+[models.index]
+repo_id = "IndexTeam/IndexTTS-2.5"
+revision = "c39ce5ba981572cb187443877ff559dfb246ce63"
+code_revision = "d9e41aac89fd00b3d71497fddb287b7f24613712"
+preferred_gpu = "L4"

@@ -1,0 +1,121 @@
+import io
+import json
+import contextlib
+import tempfile
+import unittest
+import wave
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+from tts_colab.colab import run_job
+from tts_colab.core import prepare_job, read_manifest, resume_package
+from tts_colab.cli import main as cli_main
+
+
+def wav_bytes() -> bytes:
+    stream = io.BytesIO()
+    with wave.open(stream, "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(16000)
+        audio.writeframes(b"\x00\x00" * 16000)
+    return stream.getvalue()
+
+
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        text = self.root / "text.txt"
+        voice = self.root / "voice.wav"
+        text.write_text("第一段。\n\n第二段。", encoding="utf-8")
+        voice.write_bytes(wav_bytes())
+        self.package = prepare_job(text, voice, "这是参考音频。", self.root / ".cache")
+        self.config = {"models": {"qwen": {"repo_id": "Qwen/test", "revision": "abc", "package_version": "0.1.1"}}}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def fake_command(self, calls, fail_exec=False):
+        def command(args, log_path=None, echo=True):
+            calls.append(args)
+            if args[1] == "exec" and fail_exec:
+                raise RuntimeError("simulated remote failure")
+            if args[1] == "download":
+                destination = Path(args[-1])
+                manifest = read_manifest(self.package)
+                with zipfile.ZipFile(destination, "w") as z:
+                    z.writestr("result.json", json.dumps({"job_id": manifest["job_id"], "model": "qwen",
+                                                           "model_revision": "abc", "audio_seconds": 2,
+                                                           "gpu_actual": "T4", "timings_seconds": {"inference": 1}}))
+                    segments = manifest["segments"][:1] if fail_exec else manifest["segments"]
+                    for segment in segments:
+                        z.writestr(f"segments/{segment['id']}.wav", wav_bytes())
+            return "ok"
+        return command
+
+    def test_run_records_cost_and_releases_session(self):
+        calls = []
+        with patch("tts_colab.colab.command", side_effect=self.fake_command(calls)), \
+             patch("tts_colab.colab.usage", side_effect=[(100.0, 0.0, 0, "before"),
+                                                        (100.0, 1.2, 1, "active"),
+                                                        (97.5, 0.0, 0, "after")]):
+            ledger = run_job(self.root, self.config, self.package, "qwen", "T4")
+        record = json.loads(ledger.read_text())
+        self.assertEqual(record["cu_used_observed"], 2.5)
+        self.assertEqual(record["cu_usage_rate_per_hour"], 1.2)
+        self.assertEqual(record["status"], "generated_pending_review")
+        self.assertNotIn("cu_balance_before", record)
+        self.assertIn("stop", [c[1] for c in calls])
+        self.assertEqual(len(list((self.root / "outbox").rglob("*.wav"))), 2)
+
+    def test_failed_run_still_records_cost_and_stops(self):
+        calls = []
+        with patch("tts_colab.colab.command", side_effect=self.fake_command(calls, fail_exec=True)), \
+             patch("tts_colab.colab.usage", side_effect=[(100.0, 0.0, 0, "before"),
+                                                        (100.0, 1.2, 1, "active"),
+                                                        (99.0, 0.0, 0, "after")]):
+            with self.assertRaisesRegex(RuntimeError, "simulated remote failure"):
+                run_job(self.root, self.config, self.package, "qwen", "T4")
+        ledger = next((self.root / "ledger" / "runs").glob("*.json"))
+        record = json.loads(ledger.read_text())
+        self.assertEqual(record["cu_used_observed"], 1.0)
+        self.assertEqual(record["status"], "partial")
+        self.assertEqual(len(record["completed_segments"]), 1)
+        self.assertIn("stop", [c[1] for c in calls])
+
+    def test_resume_package_carries_only_matching_model_segments(self):
+        manifest = read_manifest(self.package)
+        previous = self.root / "previous.zip"
+        with zipfile.ZipFile(previous, "w") as z:
+            z.writestr("result.json", json.dumps({"job_id": manifest["job_id"], "model": "qwen",
+                                                   "model_revision": "abc"}))
+            z.writestr("segments/seg_001.wav", wav_bytes())
+        resumed = resume_package(self.package, previous, self.root / "resumed.zip", "qwen", "abc")
+        with zipfile.ZipFile(resumed) as z:
+            self.assertIn("completed/seg_001.wav", z.namelist())
+        with self.assertRaisesRegex(ValueError, "模型或版本不一致"):
+            resume_package(self.package, previous, self.root / "bad.zip", "index", "abc")
+
+    def test_report_includes_failed_run_cost(self):
+        ledger_dir = self.root / "ledger" / "runs"
+        ledger_dir.mkdir(parents=True)
+        (ledger_dir / "ok.json").write_text(json.dumps({
+            "model": "qwen", "status": "accepted", "audio_minutes_accepted": 2.0,
+            "cu_used_observed": 1.0,
+        }))
+        (ledger_dir / "failed.json").write_text(json.dumps({
+            "model": "qwen", "status": "failed", "audio_minutes_accepted": None,
+            "cu_used_observed": 0.5,
+        }))
+        output = io.StringIO()
+        with patch("tts_colab.cli.ROOT", self.root), patch("sys.argv", ["tts-colab", "report"]), \
+             contextlib.redirect_stdout(output):
+            cli_main()
+        self.assertIn("1.50 CU（含失败运行）", output.getvalue())
+        self.assertIn("0.750 CU/合格分钟", output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,26 @@
+{
+  "run_id": "YYYYMMDD-HHMMSS-qwen-abc123",
+  "job_id": "content-hash",
+  "phase": "test",
+  "model": "qwen",
+  "model_repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "model_revision": "full-commit-hash",
+  "gpu_requested": "T4",
+  "gpu_actual": "",
+  "started_at": "2026-12-11T00:00:00+08:00",
+  "ended_at": "2026-12-11T00:00:00+08:00",
+  "status": "generated_pending_review",
+  "cu_used_observed": null,
+  "cu_usage_rate_per_hour": null,
+  "cash_paid_cny": null,
+  "generated_audio_minutes": 0,
+  "audio_minutes_accepted": null,
+  "elapsed_seconds": 0,
+  "remote_timings_seconds": {
+    "dependency_setup": 0,
+    "weight_transfer": 0,
+    "model_load": 0,
+    "inference": 0
+  },
+  "result_dir": "outbox/content-hash/qwen/YYYYMMDD-HHMMSS-qwen-abc123"
+}
