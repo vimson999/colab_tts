@@ -104,4 +104,4 @@ uv run --extra drive tts-colab report
 
 ## 对外服务规划
 
-单音色、倍速与多人对话的 HTTP 契约和调用样例见 [基础服务设计](docs/SERVICE_API.md)。当前仍是 CLI 测试流程，服务端点尚未实现。
+单音色、倍速与多人对话的 LLM/CLI 契约和调用样例见 [调用编排设计](docs/ORCHESTRATION.md)。目标 `synth` 命令尚未实现。
