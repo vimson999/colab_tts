@@ -102,6 +102,6 @@ uv run --extra drive tts-colab report
 
 模型 API 与安装方式依据 [Qwen3-TTS 官方仓库](https://github.com/QwenLM/Qwen3-TTS)及 [IndexTTS 官方仓库](https://github.com/index-tts/index-tts)。Colab 的资源和运行时长会变化，见 [Colab FAQ](https://research.google.com/colaboratory/faq.html)。
 
-## 对外服务规划
+## 向生产 Skill 交接
 
-单音色、倍速与多人对话的 LLM/CLI 契约和调用样例见 [调用编排设计](docs/ORCHESTRATION.md)。目标 `synth` 命令尚未实现。
+本仓库是实验中心；经人工验收后才向独立的 `colab-qwen-tts` Skill 发布音色和固定模型版本。当前发布流程尚未实现，见 [交接设计](docs/ORCHESTRATION.md)。
