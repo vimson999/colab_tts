@@ -101,3 +101,7 @@ uv run --extra drive tts-colab report
 - GitHub 仅保存成本汇总。原始账户余额、参考人声、稿件和音频留在私有 Drive。
 
 模型 API 与安装方式依据 [Qwen3-TTS 官方仓库](https://github.com/QwenLM/Qwen3-TTS)及 [IndexTTS 官方仓库](https://github.com/index-tts/index-tts)。Colab 的资源和运行时长会变化，见 [Colab FAQ](https://research.google.com/colaboratory/faq.html)。
+
+## 对外服务规划
+
+单音色、倍速与多人对话的 HTTP 契约和调用样例见 [基础服务设计](docs/SERVICE_API.md)。当前仍是 CLI 测试流程，服务端点尚未实现。

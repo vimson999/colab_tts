@@ -1,0 +1,9 @@
+{
+  "mode": "dialogue",
+  "format": "wav",
+  "turns": [
+    {"voice_id": "xiaojunjun", "text": "今天我们聊聊市场为什么突然放量。", "speed": 1.0, "pause_after_ms": 300},
+    {"voice_id": "blackcat1", "text": "先看资金来源，再看上涨能否持续。", "speed": 1.15, "pause_after_ms": 250},
+    {"voice_id": "daitai", "text": "最后还要核对政策落地的时间。", "speed": 0.95, "pause_after_ms": 0}
+  ]
+}
