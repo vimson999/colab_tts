@@ -1,0 +1,10 @@
+{
+  "job_id": "example-job-id",
+  "status": "ready",
+  "segments": [
+    {"turn_index": 0, "voice_id": "xiaojunjun", "speed": 1.0, "path": "outbox/example-job-id/turn_000.wav", "duration_seconds": 3.2},
+    {"turn_index": 1, "voice_id": "blackcat1", "speed": 1.15, "path": "outbox/example-job-id/turn_001.wav", "duration_seconds": 2.8},
+    {"turn_index": 2, "voice_id": "daitai", "speed": 0.95, "path": "outbox/example-job-id/turn_002.wav", "duration_seconds": 3.5}
+  ],
+  "cost_run_ids": ["example-colab-run-id"]
+}

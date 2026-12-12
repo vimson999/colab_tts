@@ -110,4 +110,4 @@ Qwen3-TTS 的 `create_voice_clone_prompt` 产物可保存并在后续运行加�
 
 ## LLM 调用新增目标
 
-LLM Agent 在已授权宿主机编排单人或多人稿件，调用统一 CLI 任务引擎完成音色校验、Colab 推理、倍速、拼接、验收与记账。详见 [调用编排设计](docs/ORCHESTRATION.md)。Skill 是 CLI 的使用说明与轻量封装，不承担核心任务状态。跨机器非 Agent 调用将来才需要网络适配器。
+LLM Agent 在已授权宿主机编排单人或多人稿件，调用统一 CLI 任务引擎完成音色校验、Colab 推理、逐段倍速、产物校验与记账；最终拼接由调用方负责。详见 [调用编排设计](docs/ORCHESTRATION.md)。Skill 只按 LLM 指令生成并返回每段音频，不负责对话编排或拼接。跨机器非 Agent 调用将来才需要网络适配器。
