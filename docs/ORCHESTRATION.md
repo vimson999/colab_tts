@@ -6,7 +6,7 @@
 
 实验提示文件存在不代表音色可用。只有完成稿件完整性、发音、音色相似度和成本验收的音色，才能进入带版本号的发布包。发布包应包括音色 ID、`ready` 状态、模型仓库和 revision、`qwen-tts` 版本、参考声和逐字稿指纹、提示校验和及验收记录。私有提示和原声存私有存储，不放公开 GitHub。参考声、逐字稿或模型版本变化时重新验收并发布新版本。
 
-目前尚无发布导出器，也没有任何通过完整人工试听而正式发布的音色。此前的 [单人](examples/single.json)、[多人](examples/dialogue.json)及[逐段结果](examples/result.json)示例描述的是生产 Skill 的目标契约，**不是当前实验 CLI 的可执行接口**。
+已实现 `tts-colab export-release --voices <ids> --release-id <id> --status testing|ready --output <private-dir>`。`ready` 导出要求私有清单中的 `review_status: ready` 和 `reviewed_at`，当前仍没有任何通过完整人工试听而正式发布的音色。测试包可供 Skill 使用 `--allow-testing` 做技术验证，不是生产音色。此前的 [单人](examples/single.json)、[多人](examples/dialogue.json)及[逐段结果](examples/result.json)示例描述的是生产 Skill 的目标契约，**不是当前实验 CLI 的可执行接口**。生产生成命令已在独立 Skill 中实现。
 
 ## 职责边界
 

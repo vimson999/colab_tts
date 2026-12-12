@@ -9,6 +9,7 @@ from .colab import run_job
 from .core import pack_private_assets, prepare_job, read_manifest, restore_private_assets
 from .drive import DriveStore, create_root
 from .profiles import build_qwen_profiles
+from .release import export_qwen_release
 from .voices import render_voice_library
 
 
@@ -38,6 +39,11 @@ def main() -> None:
     report = sub.add_parser("report", help="按模型汇总已验收运行的 CU 成本")
     profiles = sub.add_parser("profiles", help="一次构建并沉淀所有缺失的 Qwen 音色提示")
     profiles.add_subparsers(dest="profiles_action", required=True).add_parser("build")
+    release = sub.add_parser("export-release", help="导出经校验的 Qwen 音色发布包")
+    release.add_argument("--voices", nargs="+", required=True)
+    release.add_argument("--release-id", required=True)
+    release.add_argument("--status", choices=["testing", "ready"], default="testing")
+    release.add_argument("--output", type=Path, required=True)
     voices = sub.add_parser("voices", help="生成本机单页音色库")
     voices.add_argument("--open", action="store_true", help="在默认浏览器打开")
     drive = sub.add_parser("drive", help="在不同 Mac 与 Google Drive 间同步私有文件")
@@ -105,6 +111,9 @@ def main() -> None:
             parser.error("请先将 config.example.toml 复制为 config.toml")
         with config_path.open("rb") as handle:
             config = tomllib.load(handle)
+        if args.action == "export-release":
+            print(export_qwen_release(ROOT, config, args.voices, args.release_id, args.output, args.status))
+            return
         if args.action == "profiles":
             result = build_qwen_profiles(ROOT, config)
             print(result if result else "所有 Qwen 音色提示已存在且校验通过")

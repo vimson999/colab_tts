@@ -104,4 +104,16 @@ uv run --extra drive tts-colab report
 
 ## 向生产 Skill 交接
 
-本仓库是实验中心；经人工验收后才向独立的 `colab-qwen-tts` Skill 发布音色和固定模型版本。当前发布流程尚未实现，见 [交接设计](docs/ORCHESTRATION.md)。
+本仓库是实验中心；经人工验收后才向独立的 `colab-qwen-tts` Skill 发布音色和固定模型版本。发布包导出已实现；只有私有清单标记人工验收通过的音色才能 `--status ready`。见 [交接设计](docs/ORCHESTRATION.md)。
+
+实验音色导出示例（私有目录，不提交 Git）：
+
+```bash
+uv run tts-colab export-release \
+  --voices doubao_qingche doubao_liufei \
+  --release-id qwen-test-20261212 \
+  --status testing \
+  --output .cache/releases/qwen-test-20261212
+```
+
+`--status ready` 只接受私有清单中已有人工试听验收记录的音色。发布包可复制到独立的 `colab-qwen-tts` Skill 所在机器；Skill 运行时不读取本实验仓库。
