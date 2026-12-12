@@ -30,6 +30,6 @@
   "cu_estimated_from_rate": 0.1177,
   "ended_at": "2026-12-11T20:42:32+08:00",
   "elapsed_seconds": 337.65,
-  "review_result": "rejected",
-  "review_note": "两段仅 7.60 秒、0.32 秒，明显不完整"
+  "review_result": "invalid",
+  "review_note": "任务包把参考逐字稿文件路径作为文字传给 Qwen；本次生成不能用于评价参考音色"
 }

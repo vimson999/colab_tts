@@ -34,22 +34,34 @@ def render_voice_library(root: Path, config: dict) -> Path:
             saved = metadata.get("artifact_sha256") == sha256(profile.read_bytes())
         job_id = manifest.get("job_ids", {}).get(sample_id) or manifest.get("job_ids", {}).get(sample_id + "_corrected")
         outputs = {}
+        rejected = bool(job_id and any(
+            record.get("job_id") == job_id and record.get("model") == "qwen"
+            and record.get("review_result") == "rejected" for record in records
+        ))
+        invalid = bool(job_id and any(
+            record.get("job_id") == job_id and record.get("model") == "qwen"
+            and record.get("review_result") == "invalid" for record in records
+        ))
         if job_id:
             for model in ("qwen", "index"):
                 matches = [record for record in records if record.get("job_id") == job_id
                            and record.get("model") == model
                            and record.get("status") in ("generated_pending_review", "accepted")
-                           and record.get("review_result") != "rejected"]
+                           and record.get("review_result") not in ("rejected", "invalid")]
                 for record in sorted(matches, key=lambda value: value.get("ended_at", ""), reverse=True):
                     wav = root / record["result_dir"] / "seg_001.wav"
                     if wav.is_file():
                         outputs[model] = wav
                         break
+        for model, relative in selection.get("preview_outputs", {}).items():
+            preview = private / relative
+            if preview.is_file():
+                outputs[model] = preview
         groups[selection.get("speaker_id", sample_id)].append({
             "id": sample_id, "name": selection.get("display_name", sample_id),
             "reference": reference, "start": selection["start_seconds"],
             "end": selection["end_seconds"], "profile_saved": saved,
-            "outputs": outputs,
+            "outputs": outputs, "rejected": rejected, "invalid": invalid,
         })
 
     def safe(value: object) -> str:
@@ -64,7 +76,14 @@ def render_voice_library(root: Path, config: dict) -> Path:
     for speaker_id, samples in groups.items():
         sections = []
         for sample in samples:
-            state = '<span class="badge ready">Qwen 提示已保存 · 待验收</span>' if sample["profile_saved"] else '<span class="badge pending">Qwen 提示待构建</span>'
+            if sample["invalid"]:
+                state = '<span class="badge pending">测试无效 · 待重测</span>'
+            elif sample["rejected"]:
+                state = '<span class="badge pending">Qwen 生成未通过</span>'
+            elif sample["profile_saved"]:
+                state = '<span class="badge ready">Qwen 提示已保存 · 待验收</span>'
+            else:
+                state = '<span class="badge pending">Qwen 提示待构建</span>'
             previews = []
             for model, label in (("qwen", "Qwen 生成样例"), ("index", "IndexTTS 生成样例")):
                 wav = sample["outputs"].get(model)

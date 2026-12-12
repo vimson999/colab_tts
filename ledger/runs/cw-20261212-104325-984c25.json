@@ -1,0 +1,22 @@
+{
+  "run_id": "cw-20261212-104325-984c25",
+  "started_at": "2026-12-12T02:43:25.935862+00:00",
+  "ended_at": "2026-12-12T02:45:08.271707+00:00",
+  "model_size": "medium",
+  "file_count": 2,
+  "total_audio_seconds": 40.0,
+  "total_seconds": 102.33,
+  "balance_before": 192.1,
+  "balance_after": 192.1,
+  "cu_used": 0.0,
+  "status": "success",
+  "fallback_triggered": false,
+  "phase": "reference_transcription",
+  "source": "colab-whisper",
+  "engine": "colab_t4",
+  "voice_ids": [
+    "doubao_qingche",
+    "doubao_liufei"
+  ],
+  "cost_note": "余额差可能延迟入账，0 CU 不是最终账单"
+}

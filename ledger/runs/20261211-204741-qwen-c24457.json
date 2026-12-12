@@ -32,6 +32,6 @@
   "elapsed_seconds": 156.13,
   "cu_attribution_uncertain": true,
   "cu_measurement_note": "Colab 余额差与按活跃时长和当前速率估算的 CU 差异较大；余额可能延迟入账，不能把本次余额差精确归因于本会话。",
-  "review_result": "rejected",
-  "review_note": "短句仅 0.16 秒，明显不完整"
+  "review_result": "invalid",
+  "review_note": "任务包把参考逐字稿文件路径作为文字传给 Qwen；本次生成不能用于评价参考音色"
 }

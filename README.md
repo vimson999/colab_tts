@@ -55,7 +55,7 @@ uv run --extra drive tts-colab run --job .cache/jobs/<job_id>.zip --model qwen -
 uv run --extra drive tts-colab run --job .cache/jobs/<job_id>.zip --model index --gpu L4
 ```
 
-参考文本较长时可写入 UTF-8 文件，并改用 `--reference-text-file ./参考文字.txt`。
+参考文本较长时可写入 UTF-8 文件，并改用 `--reference-text-file ./参考文字.txt`。不要把文件路径传给 `--reference-text`；命令现在会拒绝这种误用。
 
 首次确认参考声后，可在一个 T4 会话中为 `assets/private/manifest.json` 列出的声音构建缺失的 Qwen 音色提示：
 

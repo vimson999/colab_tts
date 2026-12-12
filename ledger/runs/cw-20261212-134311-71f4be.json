@@ -1,0 +1,23 @@
+{
+  "run_id": "cw-20261212-134311-71f4be",
+  "started_at": "2026-12-12T05:43:11.610676+00:00",
+  "ended_at": "2026-12-12T05:45:03.876554+00:00",
+  "model_size": "medium",
+  "file_count": 4,
+  "total_audio_seconds": 34.24,
+  "total_seconds": 112.26,
+  "balance_before": 191.71,
+  "balance_after": 191.71,
+  "cu_used": 0.0,
+  "status": "success",
+  "fallback_triggered": false,
+  "phase": "generated_audio_review",
+  "source": "colab-whisper",
+  "engine": "colab_t4",
+  "voice_ids": [
+    "doubao_qingche",
+    "doubao_liufei"
+  ],
+  "review_note": "四段生成样例以唯一文件名重转写，用于内容核对",
+  "cost_note": "余额差可能延迟入账，0 CU 不是最终账单"
+}

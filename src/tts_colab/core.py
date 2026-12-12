@@ -68,6 +68,8 @@ def prepare_job(text_path: Path, voice_path: Path, reference_text: str, cache_di
         voice = converted.stdout
     if not reference_text.strip():
         raise ValueError("需要参考音频的逐字文本，供 Qwen3-TTS 克隆使用")
+    if reference_text.strip().lower().endswith(".txt") and Path(reference_text.strip()).is_file():
+        raise ValueError("参考文字看起来是文件路径；请用 --reference-text-file 传入逐字稿文件")
     segments = split_text(text)
     job_id = sha256((sha256(text.encode()) + sha256(voice) + reference_text.strip()).encode())[:16]
     manifest = {

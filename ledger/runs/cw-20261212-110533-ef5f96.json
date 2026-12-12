@@ -1,0 +1,23 @@
+{
+  "run_id": "cw-20261212-110533-ef5f96",
+  "started_at": "2026-12-12T03:05:33.842351+00:00",
+  "ended_at": "2026-12-12T03:07:17.969306+00:00",
+  "model_size": "medium",
+  "file_count": 4,
+  "total_audio_seconds": 34.24,
+  "total_seconds": 104.13,
+  "balance_before": 191.86,
+  "balance_after": 191.86,
+  "cu_used": 0.0,
+  "status": "success",
+  "fallback_triggered": false,
+  "phase": "generated_audio_review",
+  "source": "colab-whisper",
+  "engine": "colab_t4",
+  "voice_ids": [
+    "doubao_qingche",
+    "doubao_liufei"
+  ],
+  "review_note": "同名 seg_001/seg_002 的转写文件发生覆盖；结果未用于验收",
+  "cost_note": "余额差可能延迟入账，0 CU 不是最终账单"
+}

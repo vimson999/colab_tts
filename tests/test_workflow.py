@@ -38,6 +38,13 @@ class WorkflowTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_reference_text_file_path_is_rejected(self):
+        reference_text_file = self.root / "reference.txt"
+        reference_text_file.write_text("这是参考音频。", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "--reference-text-file"):
+            prepare_job(self.root / "text.txt", self.root / "voice.wav",
+                        str(reference_text_file), self.root / ".cache")
+
     def fake_command(self, calls, fail_exec=False):
         def command(args, log_path=None, echo=True, timeout_seconds=300):
             calls.append(args)
